@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackjack - 2 Player Edition</title>
+    <style>
+        :root {
+            --table-color: #2d5e3e;
+            --card-width: 80px;
+            --card-height: 112px;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a1a;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .game-container {
+            background-color: var(--table-color);
+            width: 100%;
+            max-width: 800px;
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            padding: 20px;
+            border: 10px solid #4a3b2a;
+            text-align: center;
+        }
+
+        h1 { margin-top: 0; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+
+        .hand-area {
+            min-height: 160px;
+            margin: 20px 0;
+            padding: 10px;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.1);
+        }
+
+        .hand-title {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #ffd700;
+        }
+
+        .cards-container {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Card Styling */
+        .card {
+            width: var(--card-width);
+            height: var(--card-height);
+            background-color: white;
+            border-radius: 8px;
+            color: black;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 5px;
+            box-sizing: border-box;
+            font-weight: bold;
+            font-size: 1.2rem;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+            animation: dealCard 0.3s ease-out;
+            position: relative;
+        }
+
+        @keyframes dealCard {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .card.red { color: #d40000; }
+        .card.black { color: #000; }
+
+        .card-top { align-self: flex-start; }
+        .card-center { 
+            position: absolute; 
+            top: 50%; 
+            left: 50%; 
+            transform: translate(-50%, -50%); 
+            font-size: 2rem; 
+        }
+        .card-bottom { align-self: flex-end; transform: rotate(180deg); }
+
+        /* Controls */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.1s, background 0.2s;
+        }
+
+        button:active { transform: scale(0.95); }
+        
+        #btn-hit { background-color: #3498db; color: white; }
+        #btn-stand { background-color: #e74c3c; color: white; }
+        #btn-new-game { background-color: #f1c40f; color: #333; display: none; }
+
+        button:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        #message-area {
+            height: 30px;
+            margin-top: 15px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #ffd700;
+        }
+
+        .score-bubble {
+            background: rgba(0,0,0,0.3);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>♠️ Blackjack ♣️</h1>
+
+    <!-- Dealer Area -->
+    <div class="hand-area">
+        <div class="hand-title">Dealer <span id="dealer-score" class="score-bubble">0</span></div>
+        <div class="cards-container" id="dealer-cards">
+            <!-- Cards go here -->
+        </div>
+    </div>
+
+    <!-- Message Area -->
+    <div id="message-area">Place your bet and hit!</div>
+
+    <!-- Player Area -->
+    <div class="hand-area">
+        <div class="hand-title">You <span id="player-score" class="score-bubble">0</span></div>
+        <div class="cards-container" id="player-cards">
+            <!-- Cards go here -->
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+        <button id="btn-hit" onclick="playerHit()">Hit</button>
+        <button id="btn-stand" onclick="playerStand()">Stand</button>
+        <button id="btn-new-game" onclick="startNewGame()">New Game</button>
+    </div>
+</div>
+
+<script>
+    // --- Game State Variables ---
+    const suits = ['♠', '♥', '♦', '♣'];
+    const values = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+    
+    let deck = [];
+    let playerHand = [];
+    let dealerHand = [];
+    let gameActive = false;
+
+    // --- DOM Elements ---
+    const dealerCardsEl = document.getElementById('dealer-cards');
+    const playerCardsEl = document.getElementById('player-cards');
+    const dealerScoreEl = document.getElementById('dealer-score');
+    const playerScoreEl = document.getElementById('player-score');
+    const messageEl = document.getElementById('message-area');
+    const btnHit = document.getElementById('btn-hit');
+    const btnStand = document.getElementById('btn-stand');
+    const btnNewGame = document.getElementById('btn-new-game');
+
+    // --- Core Logic ---
+
+    function createDeck() {
+        deck = [];
+        for (let suit of suits) {
+            for (let value of values) {
+                deck.push({ suit, value });
+            }
+        }
+    }
+
+    function shuffleDeck() {
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+    }
+
+    function getCardValue(card) {
+        if (['J', 'Q', 'K'].includes(card.value)) return 10;
+        if (card.value === 'A') return 11;
+        return parseInt(card.value);
+    }
+
+    function calculateScore(hand) {
+        let score = 0;
+        let aceCount = 0;
+
+        for (let card of hand) {
+            score += getCardValue(card);
+            if (card.value === 'A') aceCount++;
+        }
+
+        // Adjust for Aces if bust
+        while (score > 21 && aceCount > 0) {
+            score -= 10;
+            aceCount--;
+        }
+        return score;
+    }
+
+    function createCardElement(card) {
+        const div = document.createElement('div');
+        div.className = `card ${ (card.suit === '♥' || card.suit === '♦') ? 'red' : 'black' }`;
+        div.innerHTML = `
+            <div class="card-top">${card.value}${card.suit}</div>
+            <div class="card-center">${card.suit}</div>
+            <div class="card-bottom">${card.value}${card.suit}</div>
+        `;
+        return div;
+    }
+
+    function updateUI(revealDealer = false) {
+        // Clear previous cards
+        dealerCardsEl.innerHTML = '';
+        playerCardsEl.innerHTML = '';
+
+        // Render Player Cards
+        playerHand.forEach(card => playerCardsEl.appendChild(createCardElement(card)));
+
+        // Render Dealer Cards
+        dealerHand.forEach((card, index) => {
+            if (index === 0 && !revealDealer) {
+                // Hide first card (face down)
+                const back = document.createElement('div');
+                back.className = 'card';
+                back.style.backgroundColor = '#b71c1c'; // Red back
+                back.style.backgroundImage = 'repeating-linear-gradient(45deg, #b71c1c 0, #b71c1c 10px, #c62828 10px, #c62828 20px)';
+                dealerCardsEl.appendChild(back);
+            } else {
+                dealerCardsEl.appendChild(createCardElement(card));
+            }
+        });
+
+        // Update Scores
+        playerScoreEl.innerText = calculateScore(playerHand);
+        
+        if (revealDealer) {
+            dealerScoreEl.innerText = calculateScore(dealerHand);
+        } else {
+            // Only show value of visible card
+            if(dealerHand.length > 0) {
+                dealerScoreEl.innerText = getCardValue(dealerHand[0]); 
+            } else {
+                dealerScoreEl.innerText = 0;
+            }
+        }
+    }
+
+    // --- Game Flow ---
+
+    function startNewGame() {
+        createDeck();
+        shuffleDeck();
+        playerHand = [deck.pop(), deck.pop()];
+        dealerHand = [deck.pop(), deck.pop()];
+        gameActive = true;
+
+        btnHit.disabled = false;
+        btnStand.disabled = false;
+        btnNewGame.style.display = 'none';
+        messageEl.innerText = "Your turn!";
+        
+        updateUI(false);
+
+        // Check for instant Blackjack
+        if (calculateScore(playerHand) === 21) {
+            playerStand();
+        }
+    }
+
+    function playerHit() {
+        if (!gameActive) return;
+        playerHand.push(deck.pop());
+        updateUI(false);
+
+        if (calculateScore(playerHand) > 21) {
+            endGame("Bust! You went over 21.");
+        }
+    }
+
+    function playerStand() {
+        if (!gameActive) return;
+        gameActive = false; // Stop player actions
+        btnHit.disabled = true;
+        btnStand.disabled = true;
+        btnNewGame.style.display = 'inline-block';
+
+        // Dealer Logic
+        let dealerScore = calculateScore(dealerHand);
+        
+        // Reveal the hidden card immediately for UI
+        updateUI(true);
+
+        // Dealer hits until 17
+        const dealerPlayInterval = setInterval(() => {
+            if (dealerScore < 17) {
+                dealerHand.push(deck.pop());
+                dealerScore = calculateScore(dealerHand);
+                updateUI(true);
+            } else {
+                clearInterval(dealerPlayInterval);
+                determineWinner();
+            }
+        }, 800); // Small delay for dramatic effect
+    }
+
+    function determineWinner() {
+        const pScore = calculateScore(playerHand);
+        const dScore = calculateScore(dealerHand);
+
+        if (dScore > 21) {
+            endGame("Dealer Busts! You Win!");
+        } else if (pScore > dScore) {
+            endGame("You Win!");
+        } else if (pScore < dScore) {
+            endGame("Dealer Wins.");
+        } else {
+            endGame("Push (Tie).");
+        }
+    }
+
+    function endGame(msg) {
+        gameActive = false;
+        messageEl.innerText = msg;
+        btnHit.disabled = true;
+        btnStand.disabled = true;
+        btnNewGame.style.display = 'inline-block';
+        
+        // Ensure dealer cards are fully visible
+        updateUI(true);
+    }
+
+    // Initialize
+    startNewGame();
+
+</script>
+
+</body>
+</html>

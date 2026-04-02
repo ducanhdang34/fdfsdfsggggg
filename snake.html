@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nokia Snake</title>
+    <style>
+        /* CSS: Styling the game to look like a Nokia 3310 */
+        body {
+            background-color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .phone-case {
+            background-color: #333366; /* Classic Nokia Blue/Grey */
+            padding: 40px 20px 60px 20px;
+            border-radius: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            border: 4px solid #1a1a2e;
+            text-align: center;
+        }
+
+        .screen-bezel {
+            background-color: #999;
+            padding: 15px;
+            border-radius: 10px 10px 30px 10px;
+            box-shadow: inset 2px 2px 5px rgba(0,0,0,0.3);
+        }
+
+        .screen {
+            background-color: #c4d608; /* The iconic Nokia Green */
+            width: 300px;
+            height: 200px;
+            border: 2px solid #555;
+            position: relative;
+            box-shadow: inset 2px 2px 5px rgba(0,0,0,0.2);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .ui-text {
+            color: #0f380f; /* Dark green text */
+            font-weight: bold;
+            font-size: 14px;
+            margin-top: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .controls-hint {
+            margin-top: 20px;
+            color: #fff;
+            font-size: 12px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="phone-case">
+        <div class="screen-bezel">
+            <div class="screen">
+                <canvas id="gameCanvas" width="300" height="200"></canvas>
+                <div class="ui-text">
+                    <span id="scoreText">Score: 0</span>
+                    <span>SNAKE</span>
+                </div>
+            </div>
+        </div>
+        <div class="controls-hint">Use Arrow Keys to Move</div>
+    </div>
+
+    <script>
+        // JS: Game Logic
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('scoreText');
+
+        // Game Settings
+        const gridSize = 10; // Size of one square (snake part/food)
+        const tileCountX = canvas.width / gridSize;
+        const tileCountY = canvas.height / gridSize;
+        
+        // Colors
+        const colorBackground = '#c4d608';
+        const colorSnake = '#0f380f';
+        const colorFood = '#0f380f';
+
+        // Game State
+        let score = 0;
+        let velocityX = 0;
+        let velocityY = 0;
+        let snake = [];
+        let foodX = 5;
+        let foodY = 5;
+        let gameInterval;
+        let isGameRunning = false;
+
+        // Initialize Game
+        function initGame() {
+            snake = [{x: 10, y: 10}]; // Start in middle
+            score = 0;
+            velocityX = 0;
+            velocityY = 0;
+            scoreElement.innerText = "Score: " + score;
+            placeFood();
+            isGameRunning = true;
+            
+            // Clear previous interval if exists
+            if (gameInterval) clearInterval(gameInterval);
+            
+            // Start Game Loop (15 FPS for that retro feel)
+            gameInterval = setInterval(gameLoop, 1000 / 15);
+        }
+
+        function gameLoop() {
+            if (!isGameRunning) return;
+
+            // Move Snake
+            const head = { x: snake[0].x + velocityX, y: snake[0].y + velocityY };
+
+            // Check Wall Collision
+            if (head.x < 0 || head.x >= tileCountX || head.y < 0 || head.y >= tileCountY) {
+                gameOver();
+                return;
+            }
+
+            // Check Self Collision
+            for (let i = 0; i < snake.length; i++) {
+                if (head.x === snake[i].x && head.y === snake[i].y) {
+                    // Only trigger if we are actually moving
+                    if (velocityX !== 0 || velocityY !== 0) {
+                        gameOver();
+                        return;
+                    }
+                }
+            }
+
+            // Add new head
+            snake.unshift(head);
+
+            // Check Food Collision
+            if (head.x === foodX && head.y === foodY) {
+                score++;
+                scoreElement.innerText = "Score: " + score;
+                placeFood();
+                // Don't pop the tail, so snake grows
+            } else {
+                // Remove tail
+                snake.pop();
+            }
+
+            draw();
+        }
+
+        function draw() {
+            // Clear Screen
+            ctx.fillStyle = colorBackground;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Food
+            ctx.fillStyle = colorFood;
+            ctx.fillRect(foodX * gridSize, foodY * gridSize, gridSize - 1, gridSize - 1);
+
+            // Draw Snake
+            ctx.fillStyle = colorSnake;
+            for (let i = 0; i < snake.length; i++) {
+                // Draw slightly smaller rects to create grid effect
+                ctx.fillRect(snake[i].x * gridSize, snake[i].y * gridSize, gridSize - 1, gridSize - 1);
+            }
+        }
+
+        function placeFood() {
+            foodX = Math.floor(Math.random() * tileCountX);
+            foodY = Math.floor(Math.random() * tileCountY);
+            
+            // Make sure food doesn't spawn on snake body
+            for(let part of snake) {
+                if(part.x === foodX && part.y === foodY) {
+                    placeFood(); // Try again
+                }
+            }
+        }
+
+        function gameOver() {
+            isGameRunning = false;
+            clearInterval(gameInterval);
+            
+            // Draw Game Over Text
+            ctx.fillStyle = colorSnake;
+            ctx.font = "20px Courier New";
+            ctx.textAlign = "center";
+            ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2);
+            ctx.font = "12px Courier New";
+            ctx.fillText("Press Space to Restart", canvas.width / 2, canvas.height / 2 + 20);
+        }
+
+        // Input Handling
+        document.addEventListener('keydown', keyDownEvent);
+
+        function keyDownEvent(e) {
+            // Prevent scrolling with arrow keys
+            if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight", " "].indexOf(e.code) > -1) {
+                e.preventDefault();
+            }
+
+            // Restart Game
+            if (!isGameRunning && e.code === "Space") {
+                initGame();
+                return;
+            }
+
+            // Direction Logic (Prevent reversing)
+            switch (e.keyCode) {
+                case 37: // Left
+                    if (velocityX === 1) return;
+                    velocityX = -1;
+                    velocityY = 0;
+                    break;
+                case 38: // Up
+                    if (velocityY === 1) return;
+                    velocityX = 0;
+                    velocityY = -1;
+                    break;
+                case 39: // Right
+                    if (velocityX === -1) return;
+                    velocityX = 1;
+                    velocityY = 0;
+                    break;
+                case 40: // Down
+                    if (velocityY === -1) return;
+                    velocityX = 0;
+                    velocityY = 1;
+                    break;
+            }
+        }
+
+        // Start the game initially
+        initGame();
+
+    </script>
+</body>
+</html>
